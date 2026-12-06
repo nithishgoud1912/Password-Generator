@@ -1,41 +1,31 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useRef } from 'react'
+import { generatePassword } from './password.js'
 
 function App() {
-  const [length, setLength] = useState(8)
-  const [includeNumbers, setIncludeNumbers] = useState(false)
-  const [includeSymbols, setIncludeSymbols] = useState(false)
-  const [password, setPassword] = useState('')
-
+  const [settings, setSettings] = useState({
+    length: 8, includeNumbers: false, includeSymbols: false,
+  })
+  const [password, setPassword] = useState(() => generatePassword(8, false, false))
+  const { length, includeNumbers, includeSymbols } = settings
   const passwordRef = useRef(null)
+  const [status, setStatus] = useState('')
 
-  const passwordGenerator = useCallback(() => {
-    let pass = ''
-    let str = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+  function updatePassword(changes = {}) {
+    const next = { ...settings, ...changes }
+    setSettings(next)
+    setStatus('')
+    setPassword(generatePassword(next.length, next.includeNumbers, next.includeSymbols))
+  }
 
-    if (includeNumbers) str += '0123456789'
-    if (includeSymbols) str += '!@#$%^&*()_+[]{}~`'
-
-    if (str.length === 0) {
-      setPassword('')
-      return
-    }
-
-    for (let i = 1; i <= length; i++) {
-      let charIndex = Math.floor(Math.random() * str.length)
-      pass += str.charAt(charIndex)
-    }
-
-    setPassword(pass)
-  }, [length, includeNumbers, includeSymbols])
-
-  const copyPasswordToClipboard = useCallback(() => {
+  const copyPasswordToClipboard = async () => {
     passwordRef.current?.select()
-    window.navigator.clipboard.writeText(password)
-  }, [password])
-
-  useEffect(() => {
-    passwordGenerator()
-  }, [length, includeNumbers, includeSymbols, passwordGenerator])
+    try {
+      await navigator.clipboard.writeText(password)
+      setStatus('Copied.')
+    } catch {
+      setStatus('Clipboard unavailable. Select the password and copy it manually.')
+    }
+  }
 
   return (
     <div className="min-h-screen bg-neutral-900 flex items-center justify-center p-4">
@@ -61,20 +51,25 @@ function App() {
           </button>
         </div>
 
+        <div className='flex items-center gap-4 mb-4'>
+          <button type="button" onClick={() => updatePassword()}>Regenerate</button>
+          <p role="status">{status}</p>
+        </div>
         <div className='flex flex-col gap-6 text-sm'>
           {/* Length Slider */}
           <div className='flex flex-col gap-3'>
             <div className='flex justify-between items-center'>
-              <label className='text-gray-300 text-base font-medium'>Length</label>
+              <label htmlFor="password-length" className='text-gray-300 text-base font-medium'>Length</label>
               <span className='text-orange-500 text-xl font-bold font-mono'>{length}</span>
             </div>
             <input
+              id='password-length'
               type='range'
               min={6}
               max={50}
               value={length}
               className='cursor-pointer w-full h-2 bg-neutral-600 rounded-lg appearance-none accent-orange-500 hover:accent-orange-400 transition-all'
-              onChange={(e) => setLength(Number(e.target.value))}
+              onChange={(e) => updatePassword({ length: Number(e.target.value) })}
             />
           </div>
 
@@ -87,7 +82,7 @@ function App() {
                 type='checkbox'
                 checked={includeNumbers}
                 id='numberInput'
-                onChange={() => setIncludeNumbers((prev) => !prev)}
+                onChange={() => updatePassword({ includeNumbers: !includeNumbers })}
                 className="w-5 h-5 text-orange-600 bg-gray-700 border-gray-600 rounded focus:ring-orange-600 focus:ring-2 cursor-pointer accent-orange-500"
               />
               <label htmlFor='numberInput' className='text-gray-300 group-hover:text-white transition-colors text-base cursor-pointer select-none'>
@@ -100,7 +95,7 @@ function App() {
                 type='checkbox'
                 checked={includeSymbols}
                 id='symbolInput'
-                onChange={() => setIncludeSymbols((prev) => !prev)}
+                onChange={() => updatePassword({ includeSymbols: !includeSymbols })}
                 className="w-5 h-5 text-orange-600 bg-gray-700 border-gray-600 rounded focus:ring-orange-600 focus:ring-2 cursor-pointer accent-orange-500"
               />
               <label htmlFor='symbolInput' className='text-gray-300 group-hover:text-white transition-colors text-base cursor-pointer select-none'>
